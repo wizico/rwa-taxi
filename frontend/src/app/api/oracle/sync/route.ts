@@ -56,15 +56,30 @@ export async function POST(req: NextRequest) {
   for (const acc of carAccounts) {
     const carId = acc.publicKey.toBase58();
     try {
-      // Simulate oracle data (increment based on existing values)
       const data = acc.account;
-      const incomeIncrement = Math.floor(Math.random() * 50_000_000) + 10_000_000; // in lamports
-      const mileageIncrement = Math.floor(Math.random() * 200) + 50;
-      const ridesIncrement = Math.floor(Math.random() * 10) + 2;
+      
+      // Extract Token-2022 inline metadata (we have the mint in `data.mint`)
+      // To keep it simple in the loop and avoid heavy RPC TokenMetadata calls on every sync if we already have a robust mapping, 
+      // but for the demo we'll fetch it to get the license plate.
+      let licensePlate = 'UNKNOWN';
+      try {
+        const { getTokenMetadata, TOKEN_2022_PROGRAM_ID } = require('@solana/spl-token');
+        const meta = await getTokenMetadata(connection, data.mint, 'processed', TOKEN_2022_PROGRAM_ID);
+        if (meta?.additionalMetadata) {
+          const lpField = meta.additionalMetadata.find(([k]: [string, string]) => k === 'license_plate');
+          if (lpField) licensePlate = lpField[1];
+        }
+      } catch (e) {
+        console.error(`Failed to read metadata for ${carId}`);
+      }
+      
+      // Use YandexFleetService to get realistic data based on license plate
+      const { YandexFleetService } = require('@/lib/yandexFleet');
+      const stats = await YandexFleetService.getIncrementalStats(licensePlate);
 
-      const newIncome = (data.totalIncome?.toNumber() ?? 0) + incomeIncrement;
-      const newMileage = (data.totalMileage?.toNumber() ?? 0) + mileageIncrement;
-      const newRides = (data.totalRides?.toNumber() ?? 0) + ridesIncrement;
+      const newIncome = (data.totalIncome?.toNumber() ?? 0) + stats.incomeIncrement;
+      const newMileage = (data.totalMileage?.toNumber() ?? 0) + stats.mileageIncrement;
+      const newRides = (data.totalRides?.toNumber() ?? 0) + stats.ridesIncrement;
 
       const tx = await program.methods
         .publishOracle(new BN(newIncome), new BN(newMileage), new BN(newRides))
@@ -82,8 +97,8 @@ export async function POST(req: NextRequest) {
       const sig = await connection.sendRawTransaction(tx.serialize());
       await connection.confirmTransaction(sig, 'processed');
 
-      results.push({ carId, status: 'ok', signature: sig });
-      console.log(`✅ publish_oracle for ${carId}: ${sig}`);
+      results.push({ carId, licensePlate, status: 'ok', signature: sig });
+      console.log(`✅ publish_oracle for ${carId} [${licensePlate}]: ${sig}`);
     } catch (err: any) {
       results.push({ carId, status: 'error', message: err.message });
       console.error(`❌ publish_oracle for ${carId}:`, err.message);
@@ -98,5 +113,3 @@ export async function POST(req: NextRequest) {
     timestamp: new Date().toISOString(),
   });
 }
-
-// GET is intentionally NOT exported — oracle sync must be POST-only

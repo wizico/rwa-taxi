@@ -53,6 +53,22 @@ export class YandexFleetService {
     // This ensures that if the sync is called multiple times in the same hour, 
     // it doesn't wildly inflate the numbers.
     const currentHour = new Date().toISOString().slice(0, 13); // e.g. "2026-03-28T15"
+    
+    // Специальная настройка (подгонка) оракула для реального авто на демо
+    if (licensePlate === '840ASE01') {
+      // Авто: 840ASE01, Владелец: +77785446338
+      const realRng = seededRandom(`${licensePlate}-real-${currentHour}`);
+      const ridesIncrement = Math.floor(realRng() * 2) + 4; // 4-5 поездок в час
+      const mileageIncrement = ridesIncrement * (Math.floor(realRng() * 10) + 8); // ~40-80 км
+      const incomeUsd = ridesIncrement * ((realRng() * 6) + 5); // ~$20-$55 в час
+      
+      return {
+        incomeIncrement: Math.floor(incomeUsd * 1_000_000_000),
+        mileageIncrement,
+        ridesIncrement,
+      };
+    }
+
     const seed = `${licensePlate}-${currentHour}`;
     const rng = seededRandom(seed);
 

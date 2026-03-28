@@ -6,14 +6,14 @@ solana_version = "2.1.22"
 resolution = true
 skip-lint = false
 
-[programs.devnet]
+[programs.localnet]
 drivetoken = "FdGTFdWJLGJucoXKb7HY3BFPgCfCaCsZX7jXESfcMtSn"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "devnet"
+cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]

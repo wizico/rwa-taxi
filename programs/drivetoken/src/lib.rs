@@ -193,9 +193,28 @@ pub mod drivetoken {
 
         require!(payout > 0, ErrorCode::NoYieldAvailable);
 
-        // Transfer SOL from car vault to investor
-        **ctx.accounts.car_vault.to_account_info().try_borrow_mut_lamports()? -= payout;
-        **ctx.accounts.investor.to_account_info().try_borrow_mut_lamports()? += payout;
+        // Transfer SOL from car vault to investor using CPI
+        let car_key = car.key();
+        let bump = ctx.bumps.car_vault;
+        let seeds = &[
+            b"vault",
+            car_key.as_ref(),
+            &[bump],
+        ];
+        let signer_seeds = &[&seeds[..]];
+
+        let transfer_ix = anchor_lang::system_program::Transfer {
+            from: ctx.accounts.car_vault.to_account_info(),
+            to: ctx.accounts.investor.to_account_info(),
+        };
+        anchor_lang::system_program::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.system_program.to_account_info(),
+                transfer_ix,
+                signer_seeds,
+            ),
+            payout,
+        )?;
 
         // C2: Use checked_sub — fail loudly on underflow instead of silently masking
         car.yield_available = car.yield_available

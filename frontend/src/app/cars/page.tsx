@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, SlidersHorizontal, Loader2 } from 'lucide-react';
 import CarCard from '@/components/CarCard/CarCard';
 import { useConnection } from '@solana/wallet-adapter-react';
 import { getAllCarsOnChain } from '@/utils/anchor';
+import useSWR from 'swr';
 import styles from './page.module.css';
 
 type StatusFilter = 'all' | 'funding' | 'active' | 'completed';
@@ -31,22 +32,13 @@ export default function CarsPage() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
   
-  const [cars, setCars] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function loadCars() {
-      try {
-        const chainCars = await getAllCarsOnChain(connection);
-        setCars(chainCars);
-      } catch (err) {
-        console.error("Failed to load onchain cars", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadCars();
-  }, [connection]);
+  // Use SWR to cache Devnet RPC calls to avoid rate limits
+  const { data: carsData, isLoading: loading, error } = useSWR(
+    connection ? 'allCars' : null,
+    () => getAllCarsOnChain(connection)
+  );
+  
+  const cars = carsData || [];
 
   const filtered = cars.filter((car) => {
     if (status !== 'all' && car.status !== status) return false;

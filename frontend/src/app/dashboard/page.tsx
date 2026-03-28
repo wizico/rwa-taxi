@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { getInvestorHoldings, claimYieldOnChain } from '@/utils/anchor';
+import useSWR from 'swr';
 import styles from './page.module.css';
 
 const WalletMultiButtonDynamic = dynamic(
@@ -47,27 +48,12 @@ export default function DashboardPage() {
   const { connected, publicKey } = wallet;
   const [claiming, setClaiming] = useState<string | null>(null);
   const [claimed, setClaimed] = useState<string | null>(null);
-  const [holdings, setHoldings] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: holdingsData, isLoading: loading, mutate } = useSWR(
+    connected && publicKey && connection ? ['holdings', publicKey.toBase58()] : null,
+    () => getInvestorHoldings(connection, publicKey!)
+  );
 
-  useEffect(() => {
-    if (!connected || !publicKey) {
-      setLoading(false);
-      return;
-    }
-    async function loadHoldings() {
-      setLoading(true);
-      try {
-        const result = await getInvestorHoldings(connection, publicKey!);
-        setHoldings(result);
-      } catch (err) {
-        console.error('Failed to load holdings', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadHoldings();
-  }, [connected, publicKey, connection]);
+  const holdings = holdingsData || [];
 
   const totalInvested = holdings.reduce((s, h) => s + h.invested, 0);
   const totalEarned = holdings.reduce((s, h) => s + h.earned, 0);
@@ -81,9 +67,10 @@ export default function DashboardPage() {
       const sig = await claimYieldOnChain(wallet as any, connection, carId, mint);
       console.log('Claimed yield tx:', sig);
       setClaimed(carId);
-      // Reset pending yield in UI
-      setHoldings(prev =>
-        prev.map(h => h.carId === carId ? { ...h, pendingYield: 0 } : h)
+      // Reset pending yield in UI mutating the SWR cache
+      mutate(
+        (prev: any[] | undefined) => prev?.map(h => h.carId === carId ? { ...h, pendingYield: 0 } : h),
+        false
       );
       setTimeout(() => setClaimed(null), 4000);
     } catch (err) {

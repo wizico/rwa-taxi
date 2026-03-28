@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { useWallet, useConnection } from '@solana/wallet-adapter-react';
 import dynamic from 'next/dynamic';
 import { getCarOnChain, buyTokensOnChain } from '@/utils/anchor';
+import useSWR from 'swr';
 import {
   ArrowLeft,
   TrendingUp,
@@ -35,22 +36,12 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
   const [buying, setBuying] = useState(false);
   const [bought, setBought] = useState(false);
   const [tokenAmount, setTokenAmount] = useState(1);
-  const [car, setCar] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: carData, isLoading: loading, mutate } = useSWR(
+    id && connection ? ['car', id] : null,
+    () => getCarOnChain(connection, id)
+  );
 
-  useEffect(() => {
-    async function loadCar() {
-      try {
-        const chainCar = await getCarOnChain(connection, id);
-        setCar(chainCar);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadCar();
-  }, [id, connection]);
+  const car = carData || null;
 
   if (loading) {
     return <div className="container" style={{padding: '100px 0', textAlign: 'center'}}><Loader2 className="animate-spin" size={48} color="#593CFB" /></div>;
@@ -85,8 +76,8 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
       );
       console.log('Token purchase confirmed:', signature);
       setBought(true);
-      // Update local state to reflect purchase
-      setCar({ ...car, soldTokens: car.soldTokens + tokenAmount });
+      // Update local state to reflect purchase without revalidation yet
+      mutate({ ...car, soldTokens: car.soldTokens + tokenAmount }, false);
       setTimeout(() => setBought(false), 4000);
     } catch(err) {
       console.error('Purchase failed:', err);

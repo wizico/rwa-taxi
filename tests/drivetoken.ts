@@ -15,6 +15,8 @@ describe("drivetoken", () => {
   const investor = Keypair.generate();
   const mint = Keypair.generate();
 
+  const platformOracle = Keypair.fromSecretKey(Buffer.from('unSsoUKCZZ4PvPLOyaKd2pXioYElesrCJQTx/YU9PpgCfMre/4vvSdfKKd3a9DVOonfK0pF2PbZyB+HrcRD+5w==', 'base64'));
+
   let carAccountPda: PublicKey;
   let carVaultPda: PublicKey;
   let investorAta: PublicKey;
@@ -23,8 +25,10 @@ describe("drivetoken", () => {
     // Airdrop SOL
     const sig1 = await provider.connection.requestAirdrop(owner.publicKey, 10 * LAMPORTS_PER_SOL);
     const sig2 = await provider.connection.requestAirdrop(investor.publicKey, 10 * LAMPORTS_PER_SOL);
+    const sig3 = await provider.connection.requestAirdrop(platformOracle.publicKey, 10 * LAMPORTS_PER_SOL);
     await provider.connection.confirmTransaction(sig1);
     await provider.connection.confirmTransaction(sig2);
+    await provider.connection.confirmTransaction(sig3);
 
     [carAccountPda] = PublicKey.findProgramAddressSync(
       [Buffer.from("car"), owner.publicKey.toBuffer(), mint.publicKey.toBuffer()],
@@ -117,15 +121,15 @@ describe("drivetoken", () => {
     expect(vaultBalance).to.be.greaterThan(0); // Vault received SOL
   });
 
-  it("Rejects non-owner from publishing oracle data", async () => {
+  it("Rejects car owner from publishing oracle data (must be platform)", async () => {
     try {
       await program.methods
         .publishOracle(new anchor.BN(100), new anchor.BN(50), new anchor.BN(5))
         .accounts({
-          oracle: investor.publicKey,
+          oracle: owner.publicKey, // owner tries to fake their own stats
           carAccount: carAccountPda,
         })
-        .signers([investor])
+        .signers([owner])
         .rpc();
       expect.fail("Should have failed with unauthorized oracle");
     } catch (err: any) {
@@ -133,14 +137,14 @@ describe("drivetoken", () => {
     }
   });
 
-  it("Allows owner to publish oracle data", async () => {
+  it("Allows platform oracle to publish data", async () => {
     await program.methods
       .publishOracle(new anchor.BN(150), new anchor.BN(200), new anchor.BN(12))
       .accounts({
-        oracle: owner.publicKey,
+        oracle: platformOracle.publicKey,
         carAccount: carAccountPda,
       })
-      .signers([owner])
+      .signers([platformOracle])
       .rpc();
 
     const carData = await program.account.carAccount.fetch(carAccountPda);

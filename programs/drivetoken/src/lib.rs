@@ -314,10 +314,10 @@ pub struct BuyTokens<'info> {
 
 #[derive(Accounts)]
 pub struct PublishOracle<'info> {
-    /// C1: Oracle authority — constrained to be the car owner.
-    /// Only the wallet that listed the car can publish oracle data for it.
+    /// C1: Oracle authority — constrained to be the centralized platform oracle.
+    /// Only the backend system can publish data, preventing owners from inflating income.
     #[account(
-        constraint = oracle.key() == car_account.owner @ ErrorCode::UnauthorizedOracle
+        constraint = oracle.key().to_string() == "AiBastRdp65VVJ38o6B2iPvmPh3RvPYkvU5kUJG2tfg" @ ErrorCode::UnauthorizedOracle
     )]
     pub oracle: Signer<'info>,
 

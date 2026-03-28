@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     const carId = acc.publicKey.toBase58();
     try {
       const data = acc.account;
-      
+
       // Extract Token-2022 inline metadata (we have the mint in `data.mint`)
       // To keep it simple in the loop and avoid heavy RPC TokenMetadata calls on every sync if we already have a robust mapping, 
       // but for the demo we'll fetch it to get the license plate.
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       } catch (e) {
         console.error(`Failed to read metadata for ${carId}`);
       }
-      
+
       // Use YandexFleetService to get realistic data based on license plate
       const { YandexFleetService } = require('@/lib/yandexFleet');
       const stats = await YandexFleetService.getIncrementalStats(licensePlate);

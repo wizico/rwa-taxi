@@ -22,71 +22,161 @@ function seededRandom(seedStr: string) {
   }
 }
 
+// Request memoization to prevent 429 Rate Limits from Yandex
+let ordersCache: { data: any[]; timestamp: number } | null = null;
+let ordersFetchPromise: Promise<any[]> | null = null;
+
 export class YandexFleetService {
+  static normalizePlate(plate: string | undefined): string {
+    if (!plate) return '';
+    // Убираем пробелы, приводим к верхнему регистру
+    let p = plate.toUpperCase().replace(/\s+/g, '');
+    // Заменяем популярные кириллические буквы на латиницу (АВЕКМНОРСТУХ)
+    const map: Record<string, string> = {
+      'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H',
+      'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'У': 'Y', 'Х': 'X'
+    };
+    return p.split('').map(char => map[char] || char).join('');
+  }
+
+  static async fetchAllPreviousDayOrders(parkId: string, clientId: string, apiKey: string): Promise<any[]> {
+    // Return cached orders if fetched within the last 5 minutes
+    if (ordersCache && Date.now() - ordersCache.timestamp < 5 * 60 * 1000) {
+      return ordersCache.data;
+    }
+    
+    // If a request is already in flight, return the same promise to prevent deduplication
+    if (ordersFetchPromise) {
+      return ordersFetchPromise;
+    }
+
+    ordersFetchPromise = (async () => {
+      try {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const start = new Date(yesterday.setHours(0, 0, 0, 0)).toISOString();
+        const end = new Date(yesterday.setHours(23, 59, 59, 999)).toISOString();
+
+        let allOrders: any[] = [];
+        let hasMore = true;
+        let cursor = undefined;
+
+        console.log(`[YandexFleet] Connecting to external Fleet API for Park ID: ${parkId}`);
+
+        while (hasMore) {
+          const body: any = {
+            query: {
+              park: {
+                id: parkId,
+                order: { booked_at: { from: start, to: end }, status: 'complete' }
+              }
+            },
+            limit: 500
+          };
+          if (cursor) body.cursor = cursor;
+
+          const response = await fetch('https://fleet-api.taxi.yandex.net/v1/parks/orders/list', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Client-ID': clientId,
+              'X-API-Key': apiKey,
+            },
+            body: JSON.stringify(body)
+          });
+
+          if (response.status === 429) {
+            console.warn(`[YandexFleet] 429 Too Many Requests. Backing off for 5 seconds...`);
+            await new Promise(r => setTimeout(r, 5000));
+            continue; // Retry the same request
+          }
+
+          if (!response.ok) {
+            const errData = await response.text();
+            throw new Error(`Yandex API Error ${response.status}: ${errData}`);
+          }
+
+          const data = await response.json();
+          if (data.orders) {
+            allOrders = allOrders.concat(data.orders);
+          }
+          if (data.cursor) {
+            cursor = data.cursor;
+            // Introduce a small anti-rate-limit delay between pagination requests
+            await new Promise(r => setTimeout(r, 1000));
+          } else {
+            hasMore = false;
+          }
+        }
+
+        console.log(`[YandexFleet] Memoized ${allOrders.length} Yandex Fleet orders.`);
+        ordersCache = { data: allOrders, timestamp: Date.now() };
+        return allOrders;
+      } finally {
+        ordersFetchPromise = null;
+      }
+    })();
+
+    return ordersFetchPromise;
+  }
+
   /**
-   * Fetches the incremental stats for a given license plate for the current sync period.
-   * If Yandex API keys are not provided in the environment, it falls back to a realistic
-   * deterministic simulation mode so the Hackathon demo looks professional and consistent.
+   * Fetches the incremental stats for a given license plate for the **previous day**.
    */
   static async getIncrementalStats(licensePlate: string): Promise<YandexStats> {
     const parkId = process.env.NEXT_PUBLIC_YANDEX_PARK_ID;
     const clientId = process.env.NEXT_PUBLIC_YANDEX_CLIENT_ID;
     const apiKey = process.env.YANDEX_API_KEY;
 
-    // Real API Integration (If keys are present)
+    // Real API Integration
     if (parkId && clientId && apiKey) {
-      console.log(`[YandexFleet] Fetching real data for ${licensePlate}...`);
       try {
-        // Step 1: Find vehicle by license plate (mocked structure based on Fleet API v1)
-        // In a real production environment, this would call /v1/parks/vehicles/list
-        // const vehicles = await fetch('https://fleet-api.taxi.yandex.net/v1/parks/vehicles/list', { ... })
-        // const driverId = await findAssignedDriver(vehicle.id);
-        // const orders = await fetch('https://fleet-api.taxi.yandex.net/v1/parks/orders/list', { ... })
+        const allOrders = await this.fetchAllPreviousDayOrders(parkId, clientId, apiKey);
+        const targetPlate = this.normalizePlate(licensePlate);
+
+        // Filter for our specific car
+        const carOrders = allOrders.filter(order => {
+          const orderPlate = this.normalizePlate(order.car?.license?.number);
+          return orderPlate === targetPlate;
+        });
+
+        console.log(`[YandexFleet] Found ${carOrders.length} orders for car [${licensePlate}].`);
+
+        let totalIncomeKzt = 0;
+        let totalMileageMeters = 0;
+
+        for (const order of carOrders) {
+          totalIncomeKzt += parseFloat(order.price || '0');
+          totalMileageMeters += parseFloat(order.mileage || '0');
+        }
+
+        // 1 USD ~ 500 KZT
+        // 1 USD = 1,000,000,000 Lamports
+        // Therefore, 1 KZT = 2,000,000 Lamports
+        const KZT_TO_LAMPORTS = 2_000_000;
         
-        throw new Error('Real Yandex API integration requires actual endpoint structure and driver mapping.');
+        const incomeLamports = Math.floor(totalIncomeKzt * KZT_TO_LAMPORTS);
+        const mileageIncrement = Math.floor(totalMileageMeters / 1000); // meters to km
+
+        return {
+          incomeIncrement: incomeLamports,
+          mileageIncrement: mileageIncrement,
+          ridesIncrement: carOrders.length,
+        };
       } catch (err: any) {
         console.error(`[YandexFleet] Real API failed, falling back to simulation: ${err.message}`);
       }
     }
 
-    // Simulation Mode (Deterministic based on plate and current hour)
-    // This ensures that if the sync is called multiple times in the same hour, 
-    // it doesn't wildly inflate the numbers.
-    const currentHour = new Date().toISOString().slice(0, 13); // e.g. "2026-03-28T15"
-    
-    // Специальная настройка (подгонка) оракула для реального авто на демо
-    if (licensePlate === '840ASE01') {
-      // Авто: 840ASE01, Владелец: +77785446338
-      const realRng = seededRandom(`${licensePlate}-real-${currentHour}`);
-      const ridesIncrement = Math.floor(realRng() * 2) + 4; // 4-5 поездок в час
-      const mileageIncrement = ridesIncrement * (Math.floor(realRng() * 10) + 8); // ~40-80 км
-      const incomeUsd = ridesIncrement * ((realRng() * 6) + 5); // ~$20-$55 в час
-      
-      return {
-        incomeIncrement: Math.floor(incomeUsd * 1_000_000_000),
-        mileageIncrement,
-        ridesIncrement,
-      };
-    }
-
-    const seed = `${licensePlate}-${currentHour}`;
-    const rng = seededRandom(seed);
-
-    // Realistic increments per hour per car
-    // 1 ride takes ~20-40 mins -> 1 to 3 rides per hour
-    const ridesIncrement = Math.floor(rng() * 3) + 1; 
-
-    // Avg distance per ride ~ 5-15 km
-    const mileageIncrement = ridesIncrement * (Math.floor(rng() * 10) + 5); 
-
-    // Avg income per ride ~ 1200 - 2500 RUB. 
-    // For Solana demo: Let's assume 1 lamport is our base unit, and we calculate in token currency (USD).
-    // Let's say $3 to $8 per ride. 1 USD = 1,000,000,000 lamports.
+    // Fallback Simulation Mode (If credentials fail or are missing)
+    const currentHour = new Date().toISOString().slice(0, 13);
+    const rng = seededRandom(`${licensePlate}-fallback-${currentHour}`);
+    const ridesIncrement = Math.floor(rng() * 3) + 1;
+    const mileageIncrement = ridesIncrement * (Math.floor(rng() * 10) + 5);
     const incomeUsd = ridesIncrement * ((rng() * 5) + 3);
-    const incomeLamports = Math.floor(incomeUsd * 1_000_000_000);
 
     return {
-      incomeIncrement: incomeLamports,
+      incomeIncrement: Math.floor(incomeUsd * 1_000_000_000),
       mileageIncrement,
       ridesIncrement,
     };

@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { TrendingUp, MapPin, Fuel } from 'lucide-react';
-import { Car } from '@/data/mock';
+import { CarData } from '@/types';
 import styles from './CarCard.module.css';
 
 interface Props {
-  car: Car;
+  car: CarData;
 }
 
 export default function CarCard({ car }: Props) {
@@ -27,7 +27,20 @@ export default function CarCard({ car }: Props) {
   return (
     <Link href={`/cars/${car.id}`} className={styles.card}>
       <div className={styles.imageWrap}>
-        <div className={styles.imagePlaceholder}>
+        {car.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={car.image}
+            alt={`${car.make} ${car.model}`}
+            className={styles.carImage}
+            onError={(e) => {
+              // If image fails to load, show placeholder
+              (e.target as HTMLImageElement).style.display = 'none';
+              (e.target as HTMLImageElement).nextElementSibling?.classList.remove(styles.hidden);
+            }}
+          />
+        ) : null}
+        <div className={`${styles.imagePlaceholder} ${car.image ? styles.hidden : ''}`}>
           <Fuel size={32} strokeWidth={1.5} />
           <span>{car.make} {car.model}</span>
         </div>

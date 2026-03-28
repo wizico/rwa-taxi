@@ -77,7 +77,7 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
     setBuying(true);
     try {
       const signature = await buyTokensOnChain(
-        wallet,
+        wallet as any,
         connection,
         car.id,
         car.mint,
@@ -113,10 +113,22 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
             >
-              <div className={styles.imagePlaceholder}>
-                <Car size={64} strokeWidth={1} />
-                <span className={styles.imageLabel}>{car.make} {car.model} {car.year}</span>
-              </div>
+              {car.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={car.image}
+                  alt={`${car.make} ${car.model}`}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'var(--radius-lg)' }}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
+                />
+              ) : (
+                <div className={styles.imagePlaceholder}>
+                  <Car size={64} strokeWidth={1} />
+                  <span className={styles.imageLabel}>{car.make} {car.model} {car.year}</span>
+                </div>
+              )}
               <div className={styles.badges}>
                 <span className={`badge badge--${car.status === 'active' ? 'success' : car.status === 'funding' ? 'warning' : 'primary'}`}>
                   {car.status === 'active' ? 'АКТИВЕН' : car.status === 'funding' ? 'СБОР СРЕДСТВ' : 'ЗАВЕРШЁН'}
@@ -149,12 +161,12 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                 <div className={styles.specItem}>
                   <Fuel size={16} />
                   <span className={styles.specLabel}>Двигатель</span>
-                  <span className={styles.specValue}>{car.specs.engine}</span>
+                  <span className={styles.specValue}>{car.specs?.engine || '—'}</span>
                 </div>
                 <div className={styles.specItem}>
                   <Gauge size={16} />
                   <span className={styles.specLabel}>Коробка передач</span>
-                  <span className={styles.specValue}>{car.specs.transmission}</span>
+                  <span className={styles.specValue}>{car.specs?.transmission || '—'}</span>
                 </div>
                 <div className={styles.specItem}>
                   <MapPin size={16} />
@@ -164,7 +176,7 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                 <div className={styles.specItem}>
                   <Shield size={16} />
                   <span className={styles.specLabel}>Топливо</span>
-                  <span className={styles.specValue}>{car.specs.fuelType}</span>
+                  <span className={styles.specValue}>{car.specs?.fuelType || '—'}</span>
                 </div>
               </div>
             </motion.div>
@@ -183,7 +195,7 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                   <span>Пробег</span>
                   <span>Поездки</span>
                 </div>
-                {car.yieldHistory.map((row: any, i: number) => (
+                {car.yieldHistory && car.yieldHistory.length > 0 ? car.yieldHistory.map((row: any, i: number) => (
                   <div
                     key={i}
                     className={`${styles.yieldRow} ${i % 2 === 0 ? styles.yieldRowAlt : ''}`}
@@ -193,7 +205,13 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                     <span>{row.mileage.toLocaleString()} км</span>
                     <span>{row.rides.toLocaleString()}</span>
                   </div>
-                ))}
+                )) : (
+                  <div className={styles.yieldRow}>
+                    <span style={{ gridColumn: '1 / -1', textAlign: 'center', opacity: 0.5 }}>
+                      Данные оракула ещё не опубликованы
+                    </span>
+                  </div>
+                )}
               </div>
               <div className={styles.oracleNote}>
                 <Zap size={14} />

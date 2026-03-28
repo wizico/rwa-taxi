@@ -35,6 +35,16 @@
   font-size: 14px;
 }
 
+.hidden {
+  display: none !important;
+}
+
+.carImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .status {
   position: absolute;
   top: 12px;

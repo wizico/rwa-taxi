@@ -78,7 +78,7 @@ export default function DashboardPage() {
     if (!wallet.publicKey) return;
     setClaiming(carId);
     try {
-      const sig = await claimYieldOnChain(wallet, connection, carId, mint);
+      const sig = await claimYieldOnChain(wallet as any, connection, carId, mint);
       console.log('Claimed yield tx:', sig);
       setClaimed(carId);
       // Reset pending yield in UI

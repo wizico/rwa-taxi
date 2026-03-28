@@ -1,9 +1,7 @@
 // Custom Next.js server with node-cron for oracle sync.
-// Run with: node server.js (production) or tsx server.ts (dev)
-// This replaces `next start` and adds a background cron job.
+// Run with: node server.js (production) or next dev (development)
 
 const { createServer } = require('http');
-const { parse } = require('url');
 const next = require('next');
 const cron = require('node-cron');
 
@@ -15,7 +13,8 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 
 app.prepare().then(() => {
   createServer((req, res) => {
-    const parsedUrl = parse(req.url, true);
+    // M2: Use modern URL parser instead of deprecated url.parse()
+    const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
     handle(req, res, parsedUrl);
   }).listen(PORT, () => {
     console.log(`> DriveToken server running on http://localhost:${PORT}`);

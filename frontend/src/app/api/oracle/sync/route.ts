@@ -99,5 +99,4 @@ export async function POST(req: NextRequest) {
   });
 }
 
-// Also allow GET for manual browser testing
-export const GET = POST;
+// GET is intentionally NOT exported — oracle sync must be POST-only

@@ -133,6 +133,7 @@ pub mod drivetoken {
         total_mileage: u64,
         total_rides: u64,
     ) -> Result<()> {
+        // C1: Access control enforced in PublishOracle accounts struct
         let car = &mut ctx.accounts.car_account;
 
         car.total_income = total_income;
@@ -196,9 +197,13 @@ pub mod drivetoken {
         **ctx.accounts.car_vault.to_account_info().try_borrow_mut_lamports()? -= payout;
         **ctx.accounts.investor.to_account_info().try_borrow_mut_lamports()? += payout;
 
-        // Update yield tracking
-        car.yield_available = car.yield_available.saturating_sub(payout);
-        car.yield_distributed = car.yield_distributed.saturating_add(payout);
+        // C2: Use checked_sub — fail loudly on underflow instead of silently masking
+        car.yield_available = car.yield_available
+            .checked_sub(payout)
+            .ok_or(ErrorCode::Overflow)?;
+        car.yield_distributed = car.yield_distributed
+            .checked_add(payout)
+            .ok_or(ErrorCode::Overflow)?;
 
         msg!(
             "Claimed {} lamports yield ({} tokens / {} total)",
@@ -290,7 +295,11 @@ pub struct BuyTokens<'info> {
 
 #[derive(Accounts)]
 pub struct PublishOracle<'info> {
-    /// Oracle authority — only this signer can update data
+    /// C1: Oracle authority — constrained to be the car owner.
+    /// Only the wallet that listed the car can publish oracle data for it.
+    #[account(
+        constraint = oracle.key() == car_account.owner @ ErrorCode::UnauthorizedOracle
+    )]
     pub oracle: Signer<'info>,
 
     #[account(
@@ -404,4 +413,6 @@ pub enum ErrorCode {
     NoYieldAvailable,
     #[msg("You don't hold any tokens for this car")]
     NoTokensHeld,
+    #[msg("Unauthorized oracle: only car owner can publish data")]
+    UnauthorizedOracle,
 }

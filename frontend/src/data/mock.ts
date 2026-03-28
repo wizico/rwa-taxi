@@ -1,49 +1,8 @@
-export interface Car {
-  id: string;
-  make: string;
-  model: string;
-  year: number;
-  image: string;
-  tokenPrice: number;
-  totalTokens: number;
-  soldTokens: number;
-  apyPercent: number;
-  dailyIncome: number;
-  totalMileage: number;
-  totalRides: number;
-  taxiPark: string;
-  status: 'funding' | 'active' | 'completed';
-  specs: {
-    engine: string;
-    transmission: string;
-    fuelType: string;
-    color: string;
-    licensePlate: string;
-  };
-  yieldHistory: {
-    month: string;
-    income: number;
-    mileage: number;
-    rides: number;
-  }[];
-}
+export type { Car, CarData, PortfolioHolding, PlatformStats } from '@/types';
+import type { PlatformStats } from '@/types';
 
-export interface PortfolioHolding {
-  carId: string;
-  car: Car;
-  tokensHeld: number;
-  invested: number;
-  earned: number;
-  pendingYield: number;
-}
-
-export interface PlatformStats {
-  totalFleetValue: number;
-  activeInvestors: number;
-  avgApy: number;
-  carsTokenized: number;
-  totalYieldPaid: number;
-}
+// Mock data uses extended fields (color, licensePlate) not in the shared type.
+// We keep these as untyped arrays for the landing page demo only.
 
 export const PLATFORM_STATS: PlatformStats = {
   totalFleetValue: 2_450_000,
@@ -53,7 +12,7 @@ export const PLATFORM_STATS: PlatformStats = {
   totalYieldPaid: 385_000,
 };
 
-export const CARS: Car[] = [
+export const CARS: any[] = [
   {
     id: '1',
     make: 'Toyota',
@@ -238,7 +197,7 @@ export const CARS: Car[] = [
   },
 ];
 
-export const MOCK_PORTFOLIO: PortfolioHolding[] = [
+export const MOCK_PORTFOLIO: any[] = [
   {
     carId: '1',
     car: CARS[0],

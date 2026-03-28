@@ -41,6 +41,7 @@ export default function ListCarPage() {
     engine: '',
     transmission: 'Автомат',
     fuelType: 'Бензин',
+    licensePlate: '',
     tokenPrice: '50',
     totalTokens: '1000',
   });
@@ -89,28 +90,22 @@ export default function ListCarPage() {
       const year = parseInt(form.year);
 
       const result = await initializeCarOnChain(
-        wallet,
+        wallet as any,
         connection,
         form.make,
         form.model,
         year,
         priceLamports,
         total,
-        photoUrl
+        photoUrl,
+        form.taxiPark || undefined,
+        {
+          engine: form.engine || undefined,
+          transmission: form.transmission || undefined,
+          fuelType: form.fuelType || undefined,
+          licensePlate: form.licensePlate || undefined,
+        },
       );
-
-      // Save sidecar metadata (photo, taxiPark) — not stored in the Anchor program
-      if (result.carAccount) {
-        await fetch('/api/car-meta', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            pubkey: result.carAccount,
-            imageUrl: photoUrl || null,
-            taxiPark: form.taxiPark || 'Независимый владелец',
-          }),
-        });
-      }
 
       console.log('Successfully created car token:', result);
       setTxSignature(result.signature);
@@ -303,6 +298,16 @@ export default function ListCarPage() {
                     placeholder="Яндекс Такси Алматы"
                     value={form.taxiPark}
                     onChange={(e) => updateField('taxiPark', e.target.value)}
+                  />
+                </div>
+                <div className={styles.field}>
+                  <label>Гос. номер авто *</label>
+                  <input
+                    required
+                    type="text"
+                    placeholder="123ABC01"
+                    value={form.licensePlate}
+                    onChange={(e) => updateField('licensePlate', e.target.value)}
                   />
                 </div>
               </div>

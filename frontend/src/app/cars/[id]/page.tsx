@@ -1,10 +1,11 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { useWallet } from '@solana/wallet-adapter-react';
-import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
+import { useWallet, useConnection } from '@solana/wallet-adapter-react';
+import dynamic from 'next/dynamic';
+import { getCarOnChain, buyTokensOnChain } from '@/utils/anchor';
 import {
   ArrowLeft,
   TrendingUp,
@@ -16,19 +17,44 @@ import {
   Shield,
   Zap,
   CheckCircle,
+  Loader2,
 } from 'lucide-react';
-import { CARS } from '@/data/mock';
 import styles from './page.module.css';
+
+const WalletMultiButtonDynamic = dynamic(
+  async () => (await import('@solana/wallet-adapter-react-ui')).WalletMultiButton,
+  { ssr: false }
+);
 
 export default function CarDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const { connected } = useWallet();
+  const wallet = useWallet();
+  const { connection } = useConnection();
+  const { connected } = wallet;
   const [buying, setBuying] = useState(false);
   const [bought, setBought] = useState(false);
   const [tokenAmount, setTokenAmount] = useState(1);
+  const [car, setCar] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-  const car = CARS.find((c) => c.id === id);
+  useEffect(() => {
+    async function loadCar() {
+      try {
+        const chainCar = await getCarOnChain(connection, id);
+        setCar(chainCar);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCar();
+  }, [id, connection]);
+
+  if (loading) {
+    return <div className="container" style={{padding: '100px 0', textAlign: 'center'}}><Loader2 className="animate-spin" size={48} color="#593CFB" /></div>;
+  }
 
   if (!car) {
     return (
@@ -47,11 +73,27 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
   const remaining = car.totalTokens - car.soldTokens;
 
   const handleBuy = async () => {
+    if (!wallet || !wallet.publicKey) return;
     setBuying(true);
-    await new Promise((r) => setTimeout(r, 2000));
-    setBuying(false);
-    setBought(true);
-    setTimeout(() => setBought(false), 4000);
+    try {
+      const signature = await buyTokensOnChain(
+        wallet,
+        connection,
+        car.id,
+        car.mint,
+        tokenAmount
+      );
+      console.log('Token purchase confirmed:', signature);
+      setBought(true);
+      // Update local state to reflect purchase
+      setCar({ ...car, soldTokens: car.soldTokens + tokenAmount });
+      setTimeout(() => setBought(false), 4000);
+    } catch(err) {
+      console.error('Purchase failed:', err);
+      alert('Ошибка транзакции. Убедитесь, что у вас есть Devnet SOL.');
+    } finally {
+      setBuying(false);
+    }
   };
 
   return (
@@ -141,7 +183,7 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                   <span>Пробег</span>
                   <span>Поездки</span>
                 </div>
-                {car.yieldHistory.map((row, i) => (
+                {car.yieldHistory.map((row: any, i: number) => (
                   <div
                     key={i}
                     className={`${styles.yieldRow} ${i % 2 === 0 ? styles.yieldRowAlt : ''}`}
@@ -245,7 +287,7 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                   {!connected ? (
                     <div className={styles.connectWrap}>
                       <p className={styles.connectMsg}>Подключите кошелёк для инвестирования</p>
-                      <WalletMultiButton />
+                      <WalletMultiButtonDynamic />
                     </div>
                   ) : (
                     <button

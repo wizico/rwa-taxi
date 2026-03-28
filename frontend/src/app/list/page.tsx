@@ -2,21 +2,32 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { useWallet } from '@solana/wallet-adapter-react';
-import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
+import { useWallet, useConnection } from '@solana/wallet-adapter-react';
+import dynamic from 'next/dynamic';
+import { initializeCarOnChain } from '../../utils/anchor';
+
+const WalletMultiButtonDynamic = dynamic(
+  async () => (await import('@solana/wallet-adapter-react-ui')).WalletMultiButton,
+  { ssr: false }
+);
 import {
   Car,
   Upload,
   CheckCircle,
   Wallet,
   Info,
+  ExternalLink,
 } from 'lucide-react';
 import styles from './page.module.css';
 
 export default function ListCarPage() {
-  const { connected, publicKey } = useWallet();
+  const wallet = useWallet();
+  const { connection } = useConnection();
+  const { connected, publicKey } = wallet;
+  
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [txSignature, setTxSignature] = useState('');
   const [form, setForm] = useState({
     make: '',
     model: '',
@@ -35,16 +46,37 @@ export default function ListCarPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!connected) return;
+    if (!connected || !wallet) return;
 
     setSubmitting(true);
 
-    // Simulate on-chain TX for now
-    // In production: create Token-2022 Mint → call initialize_car ix
-    await new Promise((r) => setTimeout(r, 2500));
+    try {
+      // Real on-chain TX: Create Token-2022 Mint + Anchor initialize_car
+      // The price needs to be converted to lamports. Usually 1 Token = X USDC (6 decimals)
+      // For this hackathon MVP, we use SOL lamports as base representation.
+      const priceLamports = parseFloat(form.tokenPrice) * 1_000_000;
+      const total = parseInt(form.totalTokens);
+      const year = parseInt(form.year);
 
-    setSubmitting(false);
-    setSuccess(true);
+      const result = await initializeCarOnChain(
+        wallet,
+        connection,
+        form.make,
+        form.model,
+        year,
+        priceLamports,
+        total
+      );
+
+      console.log('Successfully created car token:', result);
+      setTxSignature(result.signature);
+      setSuccess(true);
+    } catch (err) {
+      console.error('Failed to create car on-chain:', err);
+      alert('Ошибка при создании токена. Проверьте консоль для деталей.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (!connected) {
@@ -59,7 +91,7 @@ export default function ListCarPage() {
             Подключите Solana-кошелёк, чтобы разместить ваш автомобиль
             на маркетплейсе и токенизировать его.
           </p>
-          <WalletMultiButton />
+          <WalletMultiButtonDynamic />
         </div>
       </div>
     );

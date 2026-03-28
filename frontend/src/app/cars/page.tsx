@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { Search, SlidersHorizontal, Loader2 } from 'lucide-react';
 import CarCard from '@/components/CarCard/CarCard';
-import { CARS } from '@/data/mock';
+import { useConnection } from '@solana/wallet-adapter-react';
+import { getAllCarsOnChain } from '@/utils/anchor';
 import styles from './page.module.css';
 
 type StatusFilter = 'all' | 'funding' | 'active' | 'completed';
@@ -26,10 +27,28 @@ const STATUS_LABELS: Record<StatusFilter, string> = {
 };
 
 export default function CarsPage() {
+  const { connection } = useConnection();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
+  
+  const [cars, setCars] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = CARS.filter((car) => {
+  useEffect(() => {
+    async function loadCars() {
+      try {
+        const chainCars = await getAllCarsOnChain(connection);
+        setCars(chainCars);
+      } catch (err) {
+        console.error("Failed to load onchain cars", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCars();
+  }, [connection]);
+
+  const filtered = cars.filter((car) => {
     if (status !== 'all' && car.status !== status) return false;
     if (search) {
       const q = search.toLowerCase();
@@ -42,6 +61,16 @@ export default function CarsPage() {
     return true;
   });
 
+  if (loading) {
+    return (
+      <div className={styles.page}>
+        <div className="container" style={{ display: 'flex', justifyContent: 'center', paddingTop: '100px' }}>
+          <Loader2 className="animate-spin" size={48} color="#593CFB" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <div className="container">
@@ -49,7 +78,7 @@ export default function CarsPage() {
           <div>
             <h1 className={styles.title}>Автомобили</h1>
             <p className={styles.subtitle}>
-              {CARS.length} автомобилей доступно для инвестирования
+              {cars.length} автомобилей доступно для инвестирования
             </p>
           </div>
         </div>
@@ -77,9 +106,9 @@ export default function CarsPage() {
                 >
                   {STATUS_LABELS[s]}
                   {s !== 'all' && (
-                    <span className={styles.tabCount}>
-                      {CARS.filter((c) => c.status === s).length}
-                    </span>
+                     <span className={styles.tabCount}>
+                       {cars.filter((c) => c.status === s).length}
+                     </span>
                   )}
                 </button>
               )

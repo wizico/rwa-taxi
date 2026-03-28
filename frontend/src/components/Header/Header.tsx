@@ -2,10 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
+import dynamic from 'next/dynamic';
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import styles from './Header.module.css';
+
+const WalletMultiButtonDynamic = dynamic(
+  async () => (await import('@solana/wallet-adapter-react-ui')).WalletMultiButton,
+  { ssr: false }
+);
 
 const NAV_LINKS = [
   { href: '/cars', label: 'Автомобили' },
@@ -45,13 +50,13 @@ export default function Header() {
             </Link>
           ))}
           <div className={styles.walletMobile}>
-            <WalletMultiButton />
+            <WalletMultiButtonDynamic />
           </div>
         </nav>
 
         <div className={styles.actions}>
           <div className={styles.walletDesktop}>
-            <WalletMultiButton />
+            <WalletMultiButtonDynamic />
           </div>
           <button
             className={styles.menuBtn}

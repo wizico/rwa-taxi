@@ -1,0 +1,368 @@
+.page {
+  padding: 32px 0 80px;
+  min-height: calc(100vh - var(--header-height));
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 24px;
+  transition: color var(--transition-fast);
+}
+
+.back:hover {
+  color: var(--color-primary);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  gap: 32px;
+  align-items: start;
+}
+
+.notFound {
+  padding: 120px 0;
+  text-align: center;
+}
+
+.notFound h1 {
+  font-size: 32px;
+  margin-bottom: 24px;
+}
+
+/* Left */
+.imageSection {
+  position: relative;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+
+.imagePlaceholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 360px;
+  background: linear-gradient(135deg, #f0edff 0%, #e8e4ff 50%, #f5f3ff 100%);
+  color: var(--color-primary);
+}
+
+.imageLabel {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--font-heading);
+}
+
+.badges {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.sectionTitle {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.specsSection, .yieldSection {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-xl);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.specsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.specItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  background: var(--color-bg-alt);
+  border-radius: var(--radius-lg);
+  color: var(--color-primary);
+}
+
+.specLabel {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.specValue {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Yield Table */
+.yieldTable {
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.yieldHeader, .yieldRow {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr 0.8fr;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+.yieldHeader {
+  background: var(--color-surface);
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-secondary);
+}
+
+.yieldRowAlt {
+  background: var(--color-bg-alt);
+}
+
+.yieldIncome {
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.oracleNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--color-primary-light);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+/* Right: Investment Panel */
+.right {
+  position: sticky;
+  top: calc(var(--header-height) + 24px);
+}
+
+.investPanel {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.panelTitle {
+  font-size: 24px;
+  font-weight: 800;
+  font-family: var(--font-heading);
+}
+
+.panelStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.panelStat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  background: var(--color-bg-alt);
+  border-radius: var(--radius-lg);
+}
+
+.panelStatLabel {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.panelStatValue {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.panelStatGreen {
+  color: var(--color-success);
+}
+
+.panelFunding {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panelFundingHeader {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.panelFundingPercent {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.panelFundingDetail {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+/* Token Input */
+.tokenInput {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tokenInputLabel {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tokenInputWrap {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.tokenBtn {
+  width: 48px;
+  height: 48px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  transition: background var(--transition-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tokenBtn:hover {
+  background: var(--color-surface-hover);
+}
+
+.tokenField {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  border: none;
+  outline: none;
+  padding: 12px;
+  font-family: var(--font-body);
+  -moz-appearance: textfield;
+}
+
+.tokenField::-webkit-inner-spin-button,
+.tokenField::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+}
+
+.tokenTotal {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.tokenTotal strong {
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+.connectWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.connectMsg {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.buyBtn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.soldOut {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  border-radius: var(--radius-lg);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.panelMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.panelMetaItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 1024px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .right {
+    position: static;
+  }
+}
+
+@media (max-width: 768px) {
+  .imagePlaceholder {
+    height: 240px;
+  }
+
+  .specsGrid {
+    grid-template-columns: 1fr;
+  }
+}

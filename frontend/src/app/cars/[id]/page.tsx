@@ -1,0 +1,293 @@
+'use client';
+
+import { use, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
+import {
+  ArrowLeft,
+  TrendingUp,
+  MapPin,
+  Gauge,
+  Car,
+  Fuel,
+  Calendar,
+  Shield,
+  Zap,
+  CheckCircle,
+} from 'lucide-react';
+import { CARS } from '@/data/mock';
+import styles from './page.module.css';
+
+export default function CarDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const router = useRouter();
+  const { connected } = useWallet();
+  const [buying, setBuying] = useState(false);
+  const [bought, setBought] = useState(false);
+  const [tokenAmount, setTokenAmount] = useState(1);
+
+  const car = CARS.find((c) => c.id === id);
+
+  if (!car) {
+    return (
+      <div className={styles.notFound}>
+        <div className="container">
+          <h1>Автомобиль не найден</h1>
+          <button className="btn btn--primary" onClick={() => router.push('/cars')}>
+            К автомобилям
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const fundingPercent = Math.round((car.soldTokens / car.totalTokens) * 100);
+  const remaining = car.totalTokens - car.soldTokens;
+
+  const handleBuy = async () => {
+    setBuying(true);
+    await new Promise((r) => setTimeout(r, 2000));
+    setBuying(false);
+    setBought(true);
+    setTimeout(() => setBought(false), 4000);
+  };
+
+  return (
+    <div className={styles.page}>
+      <div className="container">
+        <button className={styles.back} onClick={() => router.back()}>
+          <ArrowLeft size={18} />
+          Назад
+        </button>
+
+        <div className={styles.layout}>
+          {/* Left: Car Info */}
+          <div className={styles.left}>
+            <motion.div
+              className={styles.imageSection}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+            >
+              <div className={styles.imagePlaceholder}>
+                <Car size={64} strokeWidth={1} />
+                <span className={styles.imageLabel}>{car.make} {car.model} {car.year}</span>
+              </div>
+              <div className={styles.badges}>
+                <span className={`badge badge--${car.status === 'active' ? 'success' : car.status === 'funding' ? 'warning' : 'primary'}`}>
+                  {car.status === 'active' ? 'АКТИВЕН' : car.status === 'funding' ? 'СБОР СРЕДСТВ' : 'ЗАВЕРШЁН'}
+                </span>
+                <span className="badge badge--success">
+                  <TrendingUp size={12} />
+                  {car.apyPercent}% APY
+                </span>
+              </div>
+            </motion.div>
+
+            <motion.div
+              className={styles.specsSection}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
+            >
+              <h3 className={styles.sectionTitle}>Характеристики</h3>
+              <div className={styles.specsGrid}>
+                <div className={styles.specItem}>
+                  <Car size={16} />
+                  <span className={styles.specLabel}>Марка и модель</span>
+                  <span className={styles.specValue}>{car.make} {car.model}</span>
+                </div>
+                <div className={styles.specItem}>
+                  <Calendar size={16} />
+                  <span className={styles.specLabel}>Год выпуска</span>
+                  <span className={styles.specValue}>{car.year}</span>
+                </div>
+                <div className={styles.specItem}>
+                  <Fuel size={16} />
+                  <span className={styles.specLabel}>Двигатель</span>
+                  <span className={styles.specValue}>{car.specs.engine}</span>
+                </div>
+                <div className={styles.specItem}>
+                  <Gauge size={16} />
+                  <span className={styles.specLabel}>Коробка передач</span>
+                  <span className={styles.specValue}>{car.specs.transmission}</span>
+                </div>
+                <div className={styles.specItem}>
+                  <MapPin size={16} />
+                  <span className={styles.specLabel}>Таксопарк</span>
+                  <span className={styles.specValue}>{car.taxiPark}</span>
+                </div>
+                <div className={styles.specItem}>
+                  <Shield size={16} />
+                  <span className={styles.specLabel}>Топливо</span>
+                  <span className={styles.specValue}>{car.specs.fuelType}</span>
+                </div>
+              </div>
+            </motion.div>
+
+            <motion.div
+              className={styles.yieldSection}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+            >
+              <h3 className={styles.sectionTitle}>История доходности (данные оракула)</h3>
+              <div className={styles.yieldTable}>
+                <div className={styles.yieldHeader}>
+                  <span>Месяц</span>
+                  <span>Доход</span>
+                  <span>Пробег</span>
+                  <span>Поездки</span>
+                </div>
+                {car.yieldHistory.map((row, i) => (
+                  <div
+                    key={i}
+                    className={`${styles.yieldRow} ${i % 2 === 0 ? styles.yieldRowAlt : ''}`}
+                  >
+                    <span>{row.month}</span>
+                    <span className={styles.yieldIncome}>${row.income.toLocaleString()}</span>
+                    <span>{row.mileage.toLocaleString()} км</span>
+                    <span>{row.rides.toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+              <div className={styles.oracleNote}>
+                <Zap size={14} />
+                Данные из Яндекс Флит API через NestJS оракул · Обновление каждые 30 мин
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Right: Investment Panel */}
+          <div className={styles.right}>
+            <motion.div
+              className={styles.investPanel}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, delay: 0.15 }}
+            >
+              <h2 className={styles.panelTitle}>{car.make} {car.model}</h2>
+
+              <div className={styles.panelStats}>
+                <div className={styles.panelStat}>
+                  <span className={styles.panelStatLabel}>Цена токена</span>
+                  <span className={styles.panelStatValue}>${car.tokenPrice}</span>
+                </div>
+                <div className={styles.panelStat}>
+                  <span className={styles.panelStatLabel}>Доход/день</span>
+                  <span className={styles.panelStatValue}>${car.dailyIncome}</span>
+                </div>
+                <div className={styles.panelStat}>
+                  <span className={styles.panelStatLabel}>APY</span>
+                  <span className={`${styles.panelStatValue} ${styles.panelStatGreen}`}>
+                    {car.apyPercent}%
+                  </span>
+                </div>
+                <div className={styles.panelStat}>
+                  <span className={styles.panelStatLabel}>Общий пробег</span>
+                  <span className={styles.panelStatValue}>
+                    {car.totalMileage.toLocaleString()} км
+                  </span>
+                </div>
+              </div>
+
+              <div className={styles.panelFunding}>
+                <div className={styles.panelFundingHeader}>
+                  <span>Прогресс сбора</span>
+                  <span className={styles.panelFundingPercent}>{fundingPercent}%</span>
+                </div>
+                <div className="progress">
+                  <div className="progress__fill" style={{ width: `${fundingPercent}%` }}></div>
+                </div>
+                <div className={styles.panelFundingDetail}>
+                  <span>{car.soldTokens} продано</span>
+                  <span>{remaining} осталось</span>
+                </div>
+              </div>
+
+              {remaining > 0 && (
+                <>
+                  <div className={styles.tokenInput}>
+                    <label className={styles.tokenInputLabel}>Количество токенов</label>
+                    <div className={styles.tokenInputWrap}>
+                      <button
+                        className={styles.tokenBtn}
+                        onClick={() => setTokenAmount(Math.max(1, tokenAmount - 1))}
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        value={tokenAmount}
+                        onChange={(e) =>
+                          setTokenAmount(
+                            Math.max(1, Math.min(remaining, parseInt(e.target.value) || 1))
+                          )
+                        }
+                        className={styles.tokenField}
+                      />
+                      <button
+                        className={styles.tokenBtn}
+                        onClick={() =>
+                          setTokenAmount(Math.min(remaining, tokenAmount + 1))
+                        }
+                      >
+                        +
+                      </button>
+                    </div>
+                    <div className={styles.tokenTotal}>
+                      Итого: <strong>${(tokenAmount * car.tokenPrice).toLocaleString()}</strong>
+                    </div>
+                  </div>
+
+                  {!connected ? (
+                    <div className={styles.connectWrap}>
+                      <p className={styles.connectMsg}>Подключите кошелёк для инвестирования</p>
+                      <WalletMultiButton />
+                    </div>
+                  ) : (
+                    <button
+                      className={`btn btn--primary btn--full btn--lg ${styles.buyBtn}`}
+                      onClick={handleBuy}
+                      disabled={buying || bought}
+                    >
+                      {buying ? (
+                        'Обработка...'
+                      ) : bought ? (
+                        <>
+                          <CheckCircle size={18} /> Покупка успешна!
+                        </>
+                      ) : (
+                        `Купить ${tokenAmount} ${tokenAmount === 1 ? 'токен' : 'токенов'}`
+                      )}
+                    </button>
+                  )}
+                </>
+              )}
+
+              {remaining === 0 && (
+                <div className={styles.soldOut}>
+                  <Shield size={20} />
+                  <span>Полностью профинансирован</span>
+                </div>
+              )}
+
+              <div className={styles.panelMeta}>
+                <div className={styles.panelMetaItem}>
+                  <Shield size={14} />
+                  <span>Доход верифицирован on-chain</span>
+                </div>
+                <div className={styles.panelMetaItem}>
+                  <Zap size={14} />
+                  <span>Solana Devnet</span>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import styles from './Header.module.css';
 
 const NAV_LINKS = [
   { href: '/cars', label: 'Автомобили' },
+  { href: '/list', label: 'Разместить авто' },
   { href: '/#how-it-works', label: 'Как это работает' },
   { href: '/dashboard', label: 'Кабинет' },
 ];

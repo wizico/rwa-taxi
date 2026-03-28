@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useWallet, useConnection } from '@solana/wallet-adapter-react';
 import dynamic from 'next/dynamic';
@@ -16,7 +16,8 @@ import {
   CheckCircle,
   Wallet,
   Info,
-  ExternalLink,
+  ImagePlus,
+  X,
 } from 'lucide-react';
 import styles from './page.module.css';
 
@@ -24,10 +25,14 @@ export default function ListCarPage() {
   const wallet = useWallet();
   const { connection } = useConnection();
   const { connected, publicKey } = wallet;
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [txSignature, setTxSignature] = useState('');
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [form, setForm] = useState({
     make: '',
     model: '',
@@ -44,6 +49,30 @@ export default function ListCarPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => setPhotoPreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const uploadPhoto = async (): Promise<string | undefined> => {
+    if (!photoFile) return undefined;
+    setUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', photoFile);
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      return data.url as string;
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!connected || !wallet) return;
@@ -51,9 +80,10 @@ export default function ListCarPage() {
     setSubmitting(true);
 
     try {
-      // Real on-chain TX: Create Token-2022 Mint + Anchor initialize_car
-      // The price needs to be converted to lamports. Usually 1 Token = X USDC (6 decimals)
-      // For this hackathon MVP, we use SOL lamports as base representation.
+      // 1. Upload photo first (if provided)
+      const photoUrl = await uploadPhoto();
+
+      // 2. Tokenize car on-chain with photo in metadata
       const priceLamports = parseFloat(form.tokenPrice) * 1_000_000;
       const total = parseInt(form.totalTokens);
       const year = parseInt(form.year);
@@ -65,8 +95,22 @@ export default function ListCarPage() {
         form.model,
         year,
         priceLamports,
-        total
+        total,
+        photoUrl
       );
+
+      // Save sidecar metadata (photo, taxiPark) — not stored in the Anchor program
+      if (result.carAccount) {
+        await fetch('/api/car-meta', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pubkey: result.carAccount,
+            imageUrl: photoUrl || null,
+            taxiPark: form.taxiPark || 'Независимый владелец',
+          }),
+        });
+      }
 
       console.log('Successfully created car token:', result);
       setTxSignature(result.signature);
@@ -153,6 +197,66 @@ export default function ListCarPage() {
           </div>
 
           <form onSubmit={handleSubmit} className={styles.form}>
+            {/* Photo Upload */}
+            <div className={styles.section}>
+              <h3 className={styles.sectionTitle}>
+                <ImagePlus size={18} /> Фотография автомобиля
+              </h3>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handlePhotoChange}
+              />
+              {photoPreview ? (
+                <div style={{ position: 'relative', borderRadius: '12px', overflow: 'hidden', maxHeight: '220px' }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoPreview}
+                    alt="Предпросмотр"
+                    style={{ width: '100%', height: '220px', objectFit: 'cover' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => { setPhotoFile(null); setPhotoPreview(null); }}
+                    style={{
+                      position: 'absolute', top: '8px', right: '8px',
+                      background: 'rgba(0,0,0,0.6)', border: 'none', borderRadius: '50%',
+                      width: '32px', height: '32px', cursor: 'pointer', color: '#fff',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center'
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                  <div style={{
+                    position: 'absolute', bottom: '8px', left: '8px',
+                    background: 'rgba(89,60,251,0.85)', borderRadius: '8px',
+                    padding: '4px 10px', color: '#fff', fontSize: '12px'
+                  }}>
+                    {uploadingPhoto ? 'Загружаем...' : '✓ Фото выбрано'}
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  style={{
+                    width: '100%', height: '160px', border: '2px dashed var(--color-border)',
+                    borderRadius: '12px', background: 'var(--color-surface)',
+                    cursor: 'pointer', display: 'flex', flexDirection: 'column',
+                    alignItems: 'center', justifyContent: 'center', gap: '12px',
+                    color: 'var(--color-muted)', transition: 'border-color 0.2s'
+                  }}
+                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-primary)')}
+                  onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+                >
+                  <ImagePlus size={32} strokeWidth={1.5} />
+                  <span>Нажмите чтобы добавить фото<br /><small>JPG, PNG, WebP до 5 МБ</small></span>
+                </button>
+              )}
+            </div>
+
             <div className={styles.section}>
               <h3 className={styles.sectionTitle}>
                 <Car size={18} /> Данные автомобиля

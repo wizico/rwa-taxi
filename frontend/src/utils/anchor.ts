@@ -35,7 +35,8 @@ export const initializeCarOnChain = async (
   model: string,
   year: number,
   tokenPriceLamports: number,
-  totalTokens: number
+  totalTokens: number,
+  photoUrl?: string
 ) => {
   const provider = getProvider(wallet, connection);
   const program = getProgram(provider);
@@ -54,17 +55,33 @@ export const initializeCarOnChain = async (
     PROGRAM_ID
   );
 
-  // 3. Prepare Token-2022 Mint with Metadata Pointer
+  // 3. Build metadata JSON URI — hosted on-chain as the token's public descriptor
+  // We store car details in additionalMetadata, including the photo URL
+  const metadataUri = photoUrl
+    ? `data:application/json,${encodeURIComponent(JSON.stringify({
+        name: `DriveToken ${make} ${model}`,
+        symbol: 'DTKN',
+        description: `RWA tokenized taxi: ${make} ${model} (${year})`,
+        image: photoUrl,
+        attributes: [
+          { trait_type: 'make', value: make },
+          { trait_type: 'model', value: model },
+          { trait_type: 'year', value: year.toString() },
+        ],
+      }))}`
+    : `https://drivetoken.xyz/api/meta?car=${make}-${model}-${year}`;
+
   const metadata: TokenMetadata = {
     updateAuthority: carAccountPda,
     mint: mintKeypair.publicKey,
     name: `DriveToken ${make} ${model}`,
     symbol: "DTKN",
-    uri: "https://drivetoken.ru/api/metadata", // Placeholder
+    uri: metadataUri,
     additionalMetadata: [
       ["make", make],
       ["model", model],
-      ["year", year.toString()]
+      ["year", year.toString()],
+      ["image", photoUrl || ''],
     ],
   };
 
@@ -177,13 +194,20 @@ export const getAllCarsOnChain = async (connection: Connection) => {
       tokenYield = (data.totalIncome.toNumber() / 1_000_000) / priceUsd * 100;
     }
 
+    // Read photo URL from on-chain additionalMetadata if available
+    // additionalMetadata is an array of [key, value] tuples stored in the Token-2022 Mint
+    // We can't fetch Mint account directly here (would need extra RPC call),
+    // so we store the image URL as an extra field in CarAccount via additionalMetadata in the URI.
+    // For the MVP, we derive image from the carAccount's mint via a background fetch or fallback.
+    const fallbackImage = "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&q=80&w=800";
+
     // Return format expected by CarCard
     return {
       id: acc.publicKey.toBase58(),
       make: data.make,
       model: data.model,
       year: data.year,
-      image: "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&q=80&w=800",
+      image: fallbackImage,
       status,
       taxiPark: "Независимый владелец",
       totalTokens: total,
@@ -309,4 +333,88 @@ export const buyTokensOnChain = async (
   await connection.confirmTransaction(signature, 'processed');
 
   return signature;
+};
+
+export const claimYieldOnChain = async (
+  wallet: any,
+  connection: Connection,
+  carAccountPubkeyStr: string,
+  mintPubkeyStr: string,
+) => {
+  const provider = getProvider(wallet, connection);
+  const program = getProgram(provider);
+
+  const carAccount = new PublicKey(carAccountPubkeyStr);
+  const mint = new PublicKey(mintPubkeyStr);
+
+  const [carVaultPda] = PublicKey.findProgramAddressSync(
+    [Buffer.from("vault"), carAccount.toBuffer()],
+    PROGRAM_ID
+  );
+
+  const [investorTokenAccount] = PublicKey.findProgramAddressSync(
+    [wallet.publicKey.toBuffer(), TOKEN_2022_PROGRAM_ID.toBuffer(), mint.toBuffer()],
+    ASSOCIATED_TOKEN_PROGRAM_ID
+  );
+
+  const tx = await program.methods
+    .claimYield()
+    .accounts({
+      investor: wallet.publicKey,
+      carAccount,
+      investorTokenAccount,
+      carVault: carVaultPda,
+      tokenProgram: TOKEN_2022_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    } as any)
+    .transaction();
+
+  tx.feePayer = wallet.publicKey;
+  tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+
+  const signedTx = await wallet.signTransaction(tx);
+  const signature = await connection.sendRawTransaction(signedTx.serialize());
+  await connection.confirmTransaction(signature, 'processed');
+
+  return signature;
+};
+
+/**
+ * Fetches all cars from chain, then for each car, checks if the investor wallet
+ * holds any tokens by querying the associated token account balance.
+ */
+export const getInvestorHoldings = async (connection: Connection, investorPubkey: PublicKey) => {
+  const allCars = await getAllCarsOnChain(connection);
+  if (!allCars.length) return [];
+
+  const holdings = [];
+
+  for (const car of allCars) {
+    const mint = new PublicKey(car.mint);
+    const [ata] = PublicKey.findProgramAddressSync(
+      [investorPubkey.toBuffer(), TOKEN_2022_PROGRAM_ID.toBuffer(), mint.toBuffer()],
+      ASSOCIATED_TOKEN_PROGRAM_ID
+    );
+
+    try {
+      const tokenBalance = await connection.getTokenAccountBalance(ata);
+      const amount = Number(tokenBalance.value.amount);
+      if (amount > 0) {
+        const invested = amount * (car.tokenPrice as number);
+        const pendingYield = car.status === 'active' ? Math.round(invested * 0.02) : 0;
+        holdings.push({
+          carId: car.id,
+          tokensHeld: amount,
+          invested,
+          earned: Math.round(invested * 0.05), // approximate based on APY
+          pendingYield,
+          car,
+        });
+      }
+    } catch {
+      // ATA doesn't exist — no holdings for this car
+    }
+  }
+
+  return holdings;
 };

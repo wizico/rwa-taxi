@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { useWallet, useConnection } from '@solana/wallet-adapter-react';
 import dynamic from 'next/dynamic';
 import { getCarOnChain, buyTokensOnChain } from '@/utils/anchor';
+import { useRates } from '@/hooks/useRates';
 import useSWR from 'swr';
 import {
   ArrowLeft,
@@ -36,6 +37,7 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
   const [buying, setBuying] = useState(false);
   const [bought, setBought] = useState(false);
   const [tokenAmount, setTokenAmount] = useState(1);
+  const { rates } = useRates();
   const { data: carData, isLoading: loading, mutate } = useSWR(
     id && connection ? ['car', id] : null,
     () => getCarOnChain(connection, id)
@@ -192,9 +194,12 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                     className={`${styles.yieldRow} ${i % 2 === 0 ? styles.yieldRowAlt : ''}`}
                   >
                     <span>{row.month}</span>
-                    <span className={styles.yieldIncome}>${row.income.toLocaleString()}</span>
-                    <span>{row.mileage.toLocaleString()} км</span>
-                    <span>{row.rides.toLocaleString()}</span>
+                    <span className={styles.yieldIncome}>
+                      {row.income.toLocaleString('ru-RU')} SOL
+                      <div style={{fontSize:'0.8rem', color:'var(--color-muted)', fontWeight:'normal'}}>~{(row.income * rates.solKzt).toLocaleString('ru-RU')} ₸</div>
+                    </span>
+                    <span>{row.mileage.toLocaleString('ru-RU')} км</span>
+                    <span>{row.rides.toLocaleString('ru-RU')}</span>
                   </div>
                 )) : (
                   <div className={styles.yieldRow}>
@@ -224,11 +229,17 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
               <div className={styles.panelStats}>
                 <div className={styles.panelStat}>
                   <span className={styles.panelStatLabel}>Цена токена</span>
-                  <span className={styles.panelStatValue}>${car.tokenPrice}</span>
+                  <span className={styles.panelStatValue}>
+                    {car.tokenPrice} SOL
+                    <div style={{fontSize:'0.8rem', color:'var(--color-muted)', fontWeight:'normal'}}>~{(car.tokenPrice * rates.solKzt).toLocaleString('ru-RU')} ₸</div>
+                  </span>
                 </div>
                 <div className={styles.panelStat}>
                   <span className={styles.panelStatLabel}>Доход/день</span>
-                  <span className={styles.panelStatValue}>${car.dailyIncome}</span>
+                  <span className={styles.panelStatValue}>
+                    {car.dailyIncome} SOL
+                    <div style={{fontSize:'0.8rem', color:'var(--color-muted)', fontWeight:'normal'}}>~{(Number(car.dailyIncome) * rates.solKzt).toLocaleString('ru-RU')} ₸</div>
+                  </span>
                 </div>
                 <div className={styles.panelStat}>
                   <span className={styles.panelStatLabel}>APY</span>
@@ -239,7 +250,7 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                 <div className={styles.panelStat}>
                   <span className={styles.panelStatLabel}>Общий пробег</span>
                   <span className={styles.panelStatValue}>
-                    {car.totalMileage.toLocaleString()} км
+                    {(car.totalMileage ?? 0).toLocaleString('ru-RU')} км
                   </span>
                 </div>
               </div>
@@ -289,7 +300,10 @@ export default function CarDetailPage({ params }: { params: Promise<{ id: string
                       </button>
                     </div>
                     <div className={styles.tokenTotal}>
-                      Итого: <strong>${(tokenAmount * car.tokenPrice).toLocaleString()}</strong>
+                      Итого: <strong>{(tokenAmount * car.tokenPrice).toLocaleString('ru-RU')} SOL</strong>
+                      <span style={{fontSize:'12px', color:'var(--color-muted)', marginLeft:'8px'}}>
+                        (~{(tokenAmount * car.tokenPrice * rates.solKzt).toLocaleString('ru-RU')} ₸)
+                      </span>
                     </div>
                   </div>
 

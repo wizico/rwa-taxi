@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { TrendingUp, MapPin, Fuel } from 'lucide-react';
 import { CarData } from '@/types';
+import { useRates } from '@/hooks/useRates';
 import styles from './CarCard.module.css';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export default function CarCard({ car }: Props) {
+  const { rates } = useRates();
   const fundingPercent = Math.round((car.soldTokens / car.totalTokens) * 100);
 
   const statusLabel = {
@@ -66,15 +68,15 @@ export default function CarCard({ car }: Props) {
 
         <div className={styles.stats}>
           <div className={styles.stat}>
-            <span className={styles.statValue}>${car.tokenPrice}</span>
-            <span className={styles.statLabel}>Цена токена</span>
+            <span className={styles.statValue}>{car.tokenPrice} SOL</span>
+            <span className={styles.statLabel}>~{(car.tokenPrice * rates.solKzt).toLocaleString('ru-RU')} ₸</span>
           </div>
           <div className={styles.stat}>
-            <span className={styles.statValue}>${car.dailyIncome}</span>
-            <span className={styles.statLabel}>Доход/день</span>
+            <span className={styles.statValue}>{car.dailyIncome} SOL</span>
+            <span className={styles.statLabel}>~{(Number(car.dailyIncome) * rates.solKzt).toLocaleString('ru-RU')} ₸/день</span>
           </div>
           <div className={styles.stat}>
-            <span className={styles.statValue}>{car.totalRides.toLocaleString()}</span>
+            <span className={styles.statValue}>{car.totalRides.toLocaleString('ru-RU')}</span>
             <span className={styles.statLabel}>Поездок</span>
           </div>
         </div>

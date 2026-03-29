@@ -1,5 +1,5 @@
 {
-  "address": "FdGTFdWJLGJucoXKb7HY3BFPgCfCaCsZX7jXESfcMtSn",
+  "address": "2dX82DcsdLC87ynrGj6CgyfbEatwwKr1NVnXhnSXFkad",
   "metadata": {
     "name": "drivetoken",
     "version": "0.1.0",
@@ -509,7 +509,8 @@
         {
           "name": "oracle",
           "docs": [
-            "Oracle authority — only this signer can update data"
+            "C1: Oracle authority — constrained to be the centralized platform oracle.",
+            "Only the backend system can publish data, preventing owners from inflating income."
           ],
           "signer": true
         },
@@ -606,6 +607,11 @@
       "code": 6006,
       "name": "NoTokensHeld",
       "msg": "You don't hold any tokens for this car"
+    },
+    {
+      "code": 6007,
+      "name": "UnauthorizedOracle",
+      "msg": "Unauthorized oracle: only car owner can publish data"
     }
   ],
   "types": [
@@ -660,6 +666,10 @@
           },
           {
             "name": "last_update",
+            "type": "i64"
+          },
+          {
+            "name": "created_at",
             "type": "i64"
           },
           {

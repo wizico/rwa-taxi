@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import CarCard from '@/components/CarCard/CarCard';
 import { CARS, PLATFORM_STATS } from '@/data/mock';
+import { useRates } from '@/hooks/useRates';
 import styles from './page.module.css';
 import { useState } from 'react';
 
@@ -31,7 +32,11 @@ const stagger = {
 
 export default function HomePage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const { rates } = useRates();
   const featuredCars = CARS.filter((c) => c.status !== 'completed').slice(0, 3);
+
+  const fleetValueSol = Math.round(PLATFORM_STATS.totalFleetValue / rates.solUsd);
+  const yieldPaidSol = Math.round(PLATFORM_STATS.totalYieldPaid / rates.solUsd);
 
   return (
     <>
@@ -70,8 +75,11 @@ export default function HomePage() {
             </motion.div>
             <motion.div variants={fadeUp} className={styles.heroStats}>
               <div className={styles.heroStat}>
-                <span className={styles.heroStatValue}>${(PLATFORM_STATS.totalFleetValue / 1_000_000).toFixed(1)}M</span>
-                <span className={styles.heroStatLabel}>Стоимость парка</span>
+                <span className={styles.heroStatValue}>{fleetValueSol.toLocaleString('ru-RU')} SOL</span>
+                <span className={styles.heroStatLabel}>
+                  Стоимость парка
+                  <div style={{fontSize:'0.8rem', opacity:0.7, marginTop:'2px'}}>~{(fleetValueSol * rates.solKzt).toLocaleString('ru-RU')} ₸</div>
+                </span>
               </div>
               <div className={styles.heroStatDivider} />
               <div className={styles.heroStat}>
@@ -100,8 +108,8 @@ export default function HomePage() {
               <div className={styles.heroCardCar}>Toyota Camry 70</div>
               <div className={styles.heroCardStats}>
                 <div>
-                  <div className={styles.heroCardStatValue}>$185</div>
-                  <div className={styles.heroCardStatLabel}>Доход/день</div>
+                  <div className={styles.heroCardStatValue}>1.2 SOL</div>
+                  <div className={styles.heroCardStatLabel}>Доход/день <br/><small>~{(1.2 * rates.solKzt).toLocaleString('ru-RU')} ₸</small></div>
                 </div>
                 <div>
                   <div className={styles.heroCardStatValue}>22.4%</div>
@@ -230,12 +238,12 @@ export default function HomePage() {
             {[
               {
                 icon: <BarChart3 size={24} />,
-                value: `$${(PLATFORM_STATS.totalFleetValue / 1_000_000).toFixed(1)}M`,
+                value: `${fleetValueSol.toLocaleString('ru-RU')} SOL`,
                 label: 'Стоимость парка',
               },
               {
                 icon: <Users size={24} />,
-                value: PLATFORM_STATS.activeInvestors.toLocaleString(),
+                value: PLATFORM_STATS.activeInvestors.toLocaleString('ru-RU'),
                 label: 'Активных инвесторов',
               },
               {
@@ -245,7 +253,7 @@ export default function HomePage() {
               },
               {
                 icon: <Shield size={24} />,
-                value: `$${(PLATFORM_STATS.totalYieldPaid / 1000).toFixed(0)}K`,
+                value: `${yieldPaidSol.toLocaleString('ru-RU')} SOL`,
                 label: 'Выплачено доходов',
               },
             ].map((stat, i) => (

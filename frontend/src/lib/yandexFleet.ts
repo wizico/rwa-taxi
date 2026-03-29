@@ -145,17 +145,28 @@ export class YandexFleetService {
         let totalIncomeKzt = 0;
         let totalMileageMeters = 0;
 
+        // NET_INCOME_FACTOR: deduct 22% Yandex commission + 2% transaction costs
+        // We push net driver earnings to the blockchain, not gross passenger fares
+        const NET_INCOME_FACTOR = 0.76;
+
         for (const order of carOrders) {
-          totalIncomeKzt += parseFloat(order.price || '0');
+          const grossPrice = parseFloat(order.price || '0');
+          totalIncomeKzt += grossPrice * NET_INCOME_FACTOR;
           totalMileageMeters += parseFloat(order.mileage || '0');
         }
 
-        // 1 USD ~ 500 KZT
-        // 1 USD = 1,000,000,000 Lamports
-        // Therefore, 1 KZT = 2,000,000 Lamports
-        const KZT_TO_LAMPORTS = 2_000_000;
-        
-        const incomeLamports = Math.floor(totalIncomeKzt * KZT_TO_LAMPORTS);
+        // Dynamic conversion: KZT -> SOL -> Lamports
+        let solKzt = 100_000; // fallback
+        try {
+          const bRes = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=SOLUSDT');
+          const bData = await bRes.json();
+          solKzt = parseFloat(bData.price) * 500; // rough 1 USD = 500 KZT
+        } catch (e) {
+          console.warn('[YandexFleet] Failed to fetch Binance rate, using fallback SOL/KZT');
+        }
+
+        const incomeSol = totalIncomeKzt / solKzt;
+        const incomeLamports = Math.floor(incomeSol * 1_000_000_000);
         const mileageIncrement = Math.floor(totalMileageMeters / 1000); // meters to km
 
         return {

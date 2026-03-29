@@ -5,7 +5,7 @@ use anchor_spl::{
     token_interface::{Mint, TokenAccount, TokenInterface},
 };
 
-declare_id!("FdGTFdWJLGJucoXKb7HY3BFPgCfCaCsZX7jXESfcMtSn");
+declare_id!("2dX82DcsdLC87ynrGj6CgyfbEatwwKr1NVnXhnSXFkad");
 
 /// DriveToken — RWA Taxi Marketplace on Solana
 /// Anyone can list their car, investors buy fractional tokens,
@@ -42,7 +42,9 @@ pub mod drivetoken {
         car.total_income = 0;
         car.total_mileage = 0;
         car.total_rides = 0;
-        car.last_update = Clock::get()?.unix_timestamp;
+        let now = Clock::get()?.unix_timestamp;
+        car.last_update = now;
+        car.created_at = now;
         car.bump = ctx.bumps.car_account;
         car.yield_available = 0;
         car.yield_distributed = 0;
@@ -406,6 +408,7 @@ pub struct CarAccount {
     pub total_mileage: u64,
     pub total_rides: u64,
     pub last_update: i64,
+    pub created_at: i64,
     pub bump: u8,
     // Yield
     pub yield_available: u64,

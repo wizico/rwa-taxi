@@ -139,12 +139,12 @@ export default function DashboardPage() {
             {
               icon: <Wallet size={22} />,
               label: 'Инвестировано',
-              value: `$${totalInvested.toLocaleString()}`,
+              value: `$${totalInvested.toLocaleString('ru-RU')}`,
             },
             {
               icon: <TrendingUp size={22} />,
               label: 'Заработано',
-              value: `$${totalEarned.toLocaleString()}`,
+              value: `$${totalEarned.toLocaleString('ru-RU')}`,
               accent: true,
             },
             {
@@ -242,7 +242,7 @@ export default function DashboardPage() {
                     </span>
                   </div>
                   <span className={styles.tableTokens}>{holding.tokensHeld}</span>
-                  <span>${holding.invested.toLocaleString()}</span>
+                  <span>${holding.invested.toLocaleString('ru-RU')}</span>
                   <span className={styles.tableEarned}>${holding.earned}</span>
                   <span className={styles.tablePending}>
                     {holding.pendingYield > 0 ? (

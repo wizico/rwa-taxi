@@ -49,7 +49,7 @@ export interface WalletSigner {
 // ============================================================
 
 export const PROGRAM_ID = new PublicKey(
-  process.env.NEXT_PUBLIC_PROGRAM_ID || 'FdGTFdWJLGJucoXKb7HY3BFPgCfCaCsZX7jXESfcMtSn'
+  process.env.NEXT_PUBLIC_PROGRAM_ID || '2dX82DcsdLC87ynrGj6CgyfbEatwwKr1NVnXhnSXFkad'
 );
 
 export const getProvider = (wallet: WalletSigner, connection: Connection) =>
@@ -281,16 +281,27 @@ export const getAllCarsOnChain = async (connection: Connection): Promise<CarData
 
   return Promise.all(accounts.map(async (acc) => {
     const data = acc.account;
-    const priceUsd = data.tokenPriceLamports.toNumber() / 1_000_000;
+    const priceSol = data.tokenPriceLamports.toNumber() / 1_000_000_000;
     const sold = data.soldTokens.toNumber();
     const total = data.totalTokens.toNumber();
 
     const status: CarData['status'] = sold >= total ? 'active' : 'funding';
 
+    const now = Math.floor(Date.now() / 1000);
+    let created_at = now - 86400 * 20; 
+    try { created_at = (data as any).createdAt ? (data as any).createdAt.toNumber() : created_at; } catch(e) {}
+    const daysActive = Math.max(1, (now - created_at) / 86400);
+
+    const INVESTOR_SHARE = 1.0; // Oracle already pushes net income (76% of gross), no further deduction needed
     const totalIncomeLamports = data.totalIncome?.toNumber() ?? 0;
-    const totalIncomeUsd = totalIncomeLamports / 1_000_000;
-    const apyPercent = totalIncomeUsd > 0 && priceUsd > 0
-      ? (totalIncomeUsd / priceUsd * 100).toFixed(1)
+    const totalIncomeSol = totalIncomeLamports / 1_000_000_000;
+    
+    // Net income per day (oracle already deducted Yandex 22% + 2% tx costs)
+    const netDailyIncomeSol = (totalIncomeSol / daysActive) * INVESTOR_SHARE;
+    const dailyIncomePerToken = total > 0 ? netDailyIncomeSol / total : 0;
+
+    const apyPercent = netDailyIncomeSol > 0 && priceSol > 0
+      ? (netDailyIncomeSol / (priceSol * total) * 365 * 100).toFixed(1)
       : '0';
 
     // Read Token-2022 inline metadata for photo + taxiPark
@@ -306,9 +317,9 @@ export const getAllCarsOnChain = async (connection: Connection): Promise<CarData
       taxiPark: sideMeta.taxiPark || 'Независимый владелец',
       totalTokens: total,
       soldTokens: sold,
-      tokenPrice: priceUsd,
+      tokenPrice: priceSol,
       apyPercent,
-      dailyIncome: totalIncomeUsd > 0 ? +(totalIncomeUsd / 30).toFixed(1) : 0,
+      dailyIncome: dailyIncomePerToken > 0 ? +dailyIncomePerToken.toFixed(6) : 0,
       totalRides: data.totalRides?.toNumber() ?? 0,
       mint: data.mint.toBase58(),
       specs: (sideMeta.engine || sideMeta.transmission || sideMeta.fuelType) ? {
@@ -328,16 +339,27 @@ export const getCarOnChain = async (connection: Connection, pubkey: string): Pro
   const program = getProgram(readonlyProvider(connection));
   try {
     const acc = await program.account.carAccount.fetch(pubkey);
-    const priceUsd = acc.tokenPriceLamports.toNumber() / 1_000_000;
+    const priceSol = acc.tokenPriceLamports.toNumber() / 1_000_000_000;
     const sold = acc.soldTokens.toNumber();
     const total = acc.totalTokens.toNumber();
 
     const status: CarData['status'] = sold >= total ? 'active' : 'funding';
 
+    const now = Math.floor(Date.now() / 1000);
+    let created_at = now - 86400 * 20; 
+    try { created_at = (acc as any).createdAt ? (acc as any).createdAt.toNumber() : created_at; } catch(e) {}
+    const daysActive = Math.max(1, (now - created_at) / 86400);
+
+    const INVESTOR_SHARE = 1.0; // Oracle already pushes net income (76% of gross), no further deduction needed
     const totalIncomeLamports = acc.totalIncome?.toNumber() ?? 0;
-    const totalIncomeUsd = totalIncomeLamports / 1_000_000;
-    const apyPercent = totalIncomeUsd > 0 && priceUsd > 0
-      ? (totalIncomeUsd / priceUsd * 100).toFixed(1)
+    const totalIncomeSol = totalIncomeLamports / 1_000_000_000;
+    
+    // Net income per day (oracle already deducted Yandex 22% + 2% tx costs)
+    const netDailyIncomeSol = (totalIncomeSol / daysActive) * INVESTOR_SHARE;
+    const dailyIncomePerToken = total > 0 ? netDailyIncomeSol / total : 0;
+
+    const apyPercent = netDailyIncomeSol > 0 && priceSol > 0
+      ? (netDailyIncomeSol / (priceSol * total) * 365 * 100).toFixed(1)
       : '0';
 
     // Read Token-2022 inline metadata
@@ -353,10 +375,16 @@ export const getCarOnChain = async (connection: Connection, pubkey: string): Pro
       taxiPark: sideMeta.taxiPark || 'Независимый владелец',
       totalTokens: total,
       soldTokens: sold,
-      tokenPrice: priceUsd,
+      tokenPrice: priceSol,
       apyPercent,
+      yieldHistory: totalIncomeSol > 0 ? [{
+        month: 'Текущий период',
+        income: totalIncomeSol,
+        mileage: acc.totalMileage?.toNumber() ?? 0,
+        rides: acc.totalRides?.toNumber() ?? 0,
+      }] : [],
       totalMileage: acc.totalMileage?.toNumber() ?? 0,
-      dailyIncome: totalIncomeUsd > 0 ? +(totalIncomeUsd / 30).toFixed(1) : 0,
+      dailyIncome: dailyIncomePerToken > 0 ? +dailyIncomePerToken.toFixed(6) : 0,
       totalRides: acc.totalRides?.toNumber() ?? 0,
       mint: acc.mint.toBase58(),
       specs: (sideMeta.engine || sideMeta.transmission || sideMeta.fuelType) ? {

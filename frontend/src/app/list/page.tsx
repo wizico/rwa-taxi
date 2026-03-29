@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { useWallet, useConnection } from '@solana/wallet-adapter-react';
 import dynamic from 'next/dynamic';
 import { initializeCarOnChain } from '../../utils/anchor';
+import { useRates } from '@/hooks/useRates';
 
 const WalletMultiButtonDynamic = dynamic(
   async () => (await import('@solana/wallet-adapter-react-ui')).WalletMultiButton,
@@ -25,6 +26,7 @@ export default function ListCarPage() {
   const wallet = useWallet();
   const { connection } = useConnection();
   const { connected, publicKey } = wallet;
+  const { rates } = useRates();
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [submitting, setSubmitting] = useState(false);
@@ -42,7 +44,7 @@ export default function ListCarPage() {
     transmission: 'Автомат',
     fuelType: 'Бензин',
     licensePlate: '',
-    tokenPrice: '50',
+    tokenPrice: '0.1',
     totalTokens: '1000',
   });
 
@@ -85,7 +87,7 @@ export default function ListCarPage() {
       const photoUrl = await uploadPhoto();
 
       // 2. Tokenize car on-chain with photo in metadata
-      const priceLamports = parseFloat(form.tokenPrice) * 1_000_000;
+      const priceLamports = parseFloat(form.tokenPrice) * 1_000_000_000;
       const total = parseInt(form.totalTokens);
       const year = parseInt(form.year);
 
@@ -152,7 +154,7 @@ export default function ListCarPage() {
           <p className={styles.successDesc}>
             Ваш {form.make} {form.model} {form.year} токенизирован на Solana.
             <br/>
-            {form.totalTokens} токенов по ${form.tokenPrice} каждый доступны для инвесторов.
+            {form.totalTokens} токенов по {form.tokenPrice} SOL (~{(parseFloat(form.tokenPrice||'0') * rates.solKzt).toLocaleString('ru-RU')} ₸) каждый доступны для инвесторов.
           </p>
           <div className={styles.successMeta}>
             <span>Кошелёк: {publicKey?.toBase58().slice(0, 8)}...</span>
@@ -356,11 +358,17 @@ export default function ListCarPage() {
               </h3>
               <div className={styles.row}>
                 <div className={styles.field}>
-                  <label>Цена 1 токена (USD) *</label>
+                  <label>
+                    Цена 1 токена (SOL) * 
+                    <span style={{fontWeight:'normal', color:'var(--color-muted)', marginLeft:'8px'}}>
+                      (~{(parseFloat(form.tokenPrice||'0') * rates.solKzt).toLocaleString('ru-RU')} ₸)
+                    </span>
+                  </label>
                   <input
                     required
                     type="number"
-                    min="1"
+                    min="0.01"
+                    step="0.01"
                     max="10000"
                     value={form.tokenPrice}
                     onChange={(e) => updateField('tokenPrice', e.target.value)}
@@ -381,7 +389,12 @@ export default function ListCarPage() {
 
               <div className={styles.totalValue}>
                 <span>Общая стоимость авто:</span>
-                <strong>${(parseInt(form.tokenPrice || '0') * parseInt(form.totalTokens || '0')).toLocaleString()}</strong>
+                <strong>
+                  {(parseFloat(form.tokenPrice || '0') * parseInt(form.totalTokens || '0')).toLocaleString('ru-RU')} SOL
+                  <div style={{fontSize:'12px', color:'var(--color-muted)', fontWeight:'normal', marginTop:'4px'}}>
+                    (~{(parseFloat(form.tokenPrice || '0') * parseInt(form.totalTokens || '0') * rates.solKzt).toLocaleString('ru-RU')} ₸)
+                  </div>
+                </strong>
               </div>
             </div>
 

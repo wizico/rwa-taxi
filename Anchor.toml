@@ -7,7 +7,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-drivetoken = "FdGTFdWJLGJucoXKb7HY3BFPgCfCaCsZX7jXESfcMtSn"
+drivetoken = "2dX82DcsdLC87ynrGj6CgyfbEatwwKr1NVnXhnSXFkad"
 
 [registry]
 url = "https://api.apr.dev"
